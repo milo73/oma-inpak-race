@@ -45,7 +45,7 @@ const TRIPS = [
     title: 'Rit 2: Op vakantie naar Frankrijk!',
     short: 'Rit 2',
     icon: '🇫🇷',
-    intro: '☀️ Na al dat oppassen is het tijd voor vakantie! Gerard heeft de tent al klaarstaan. Pak alles in en rij naar de Provence.<br><b>Pas op voor caravans en de péage!</b>',
+    intro: '☀️ Na al dat oppassen is het tijd voor vakantie! Gerard heeft de caravan al klaarstaan. Pak alles in en rij naar de Provence.<br><b>Pas op voor caravans en de péage!</b>',
     time: 90,
     length: 2200,
     kmTotal: 1100,
