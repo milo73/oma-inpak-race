@@ -34,40 +34,76 @@ function toast(html, ms=2200){
 }
 
 // ===================== THREE =====================
+// Filmische look: echte lucht, gouden-uur-zon, bloom op lichten en kleurcorrectie met vignet.
 const renderer = new THREE.WebGLRenderer({antialias:true});
-renderer.setPixelRatio(Math.min(window.devicePixelRatio||1, 2));
+renderer.setPixelRatio(Math.min(window.devicePixelRatio||1, 1.5)); // ponytail: 1.5 i.p.v. 2 omdat bloom per pixel kost
 renderer.outputEncoding = THREE.sRGBEncoding;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 0.9;
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 $('game').appendChild(renderer.domElement);
 const scene = new THREE.Scene();
-const SKY_NL = new THREE.Color(0x9fd8ff), SKY_FR = new THREE.Color(0xbfe3ff);
-scene.background = SKY_NL.clone();
-scene.fog = new THREE.Fog(0x9fd8ff, 90, 250);
+const lin = c => new THREE.Color(c).convertSRGBToLinear();
+const FOG_NL = lin(0xcdb79c), FOG_FR = lin(0xe6c494);
+scene.background = new THREE.Color(0x000000);
+scene.fog = new THREE.Fog(FOG_NL.clone(), 70, 260);
 const camera = new THREE.PerspectiveCamera(55, 1, 0.1, 600);
-scene.add(new THREE.HemisphereLight(0xdcecff, 0x4b5a3a, 0.25));
-const sun = new THREE.DirectionalLight(0xfff0dc, 2.1); sun.position.set(14, 30, 12);
+
+// Zon laag rechts-voor: lange schaduwen en strijklicht over de lak
+const SUN_DIR = new THREE.Vector3().setFromSphericalCoords(1, THREE.MathUtils.degToRad(80), THREE.MathUtils.degToRad(140));
+function makeSky(scale){
+  const s = new THREE.Sky(); s.scale.setScalar(scale);
+  s.material.fragmentShader = s.material.fragmentShader.replace('vec4( retColor, 1.0 )', 'vec4( retColor * 0.4, 1.0 )'); // lucht minder overbelicht
+  const u = s.material.uniforms;
+  u.turbidity.value = 6; u.rayleigh.value = 2.5; u.mieCoefficient.value = 0.004; u.mieDirectionalG.value = 0.85;
+  u.sunPosition.value.copy(SUN_DIR);
+  return s;
+}
+if(THREE.Sky) scene.add(makeSky(550)); else scene.background.set(0xf0c9a0);
+scene.add(new THREE.HemisphereLight(0xbcd2ff, 0x5a4a32, 0.3));
+const sun = new THREE.DirectionalLight(0xffc28a, 3); sun.position.copy(SUN_DIR).multiplyScalar(50);
 sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0005; sun.shadow.normalBias = 0.03;
-Object.assign(sun.shadow.camera, {left:-28, right:28, top:28, bottom:-28, near:1, far:100});
+Object.assign(sun.shadow.camera, {left:-30, right:30, top:30, bottom:-30, near:1, far:120});
 scene.add(sun);
 
-// Omgevingsreflecties: zachte lucht met horizon en een lichtvlak, zodat lak, chroom en glas echt glimmen
+// Omgevingsreflecties uit dezelfde lucht, zodat lak, chroom en glas de zonsondergang spiegelen
 (function(){
-  const s = new THREE.Scene();
-  const sky = new THREE.SphereGeometry(50, 32, 16), p = sky.attributes.position, cols = [];
-  for(let k=0; k<p.count; k++){ const h = p.getY(k)/50; (h < 0 ? [.2, .21, .17] : [.85 - .6*h, .88 - .45*h, .95 - .1*h]).forEach(v => cols.push(v * .8)); }
-  sky.setAttribute('color', new THREE.Float32BufferAttribute(cols, 3));
-  s.add(new THREE.Mesh(sky, new THREE.MeshBasicMaterial({vertexColors:true, side:THREE.BackSide})));
-  const panel = new THREE.Mesh(new THREE.PlaneGeometry(30, 12), new THREE.MeshBasicMaterial({side:THREE.DoubleSide}));
-  panel.material.color.setRGB(6, 6, 5.5); panel.position.set(15, 35, 10); panel.lookAt(0, 0, 0); s.add(panel);
+  if(!THREE.Sky) return;
+  const s = new THREE.Scene(); s.add(makeSky(50));
   scene.environment = new THREE.PMREMGenerator(renderer).fromScene(s, 0.02).texture;
 })();
 
+// Nabewerking: bloom + kleurcorrectie (teal/oranje), contrast, vignet en filmkorrel
+const GRADE = {
+  uniforms:{tDiffuse:{value:null}, time:{value:0}},
+  vertexShader:'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+  fragmentShader:`uniform sampler2D tDiffuse; uniform float time; varying vec2 vUv;
+    void main(){
+      vec3 c = clamp(texture2D(tDiffuse, vUv).rgb, 0.0, 1.0);
+      c = mix(c * 12.92, 1.055 * pow(c, vec3(1.0/2.4)) - 0.055, step(0.0031308, c)); // lineair -> sRGB
+      float l = dot(c, vec3(0.299, 0.587, 0.114));
+      c = mix(vec3(l), c, 1.05);
+      c = (c - 0.5) * 1.1 + 0.5;
+      c += mix(vec3(-0.01, 0.005, 0.02), vec3(0.035, 0.012, -0.03), smoothstep(0.2, 0.8, l));
+      vec2 d = vUv - 0.5; c *= 1.0 - dot(d, d) * 0.85;
+      c += (fract(sin(dot(vUv + time, vec2(12.9898, 78.233))) * 43758.5453) - 0.5) * 0.025;
+      gl_FragColor = vec4(c, 1.0);
+    }`
+};
+let composer = null, gradePass = null;
+if(THREE.EffectComposer && THREE.UnrealBloomPass){ // zonder CDN-extra's valt het spel terug op gewoon renderen
+  composer = new THREE.EffectComposer(renderer);
+  composer.addPass(new THREE.RenderPass(scene, camera));
+  composer.addPass(new THREE.UnrealBloomPass(new THREE.Vector2(256, 256), 0.45, 0.5, 0.88));
+  composer.addPass(gradePass = new THREE.ShaderPass(GRADE));
+} else scene.fog.color.convertLinearToSRGB();
+let baseFov = 55;
 function resize(){
   const w = innerWidth, h = innerHeight;
-  renderer.setSize(w, h); camera.aspect = w/h;
-  camera.fov = camera.aspect < 0.9 ? 66 : 55;
+  renderer.setSize(w, h); if(composer) composer.setSize(w, h);
+  camera.aspect = w/h;
+  camera.fov = baseFov = camera.aspect < 0.9 ? 66 : 55;
   camera.updateProjectionMatrix();
 }
 addEventListener('resize', resize); resize();
@@ -75,7 +111,6 @@ addEventListener('resize', resize); resize();
 // ===================== MATERIALEN & VORMEN =====================
 const geoCache = {};
 const cached = (k, f) => geoCache[k] || (geoCache[k] = f());
-const lin = c => new THREE.Color(c).convertSRGBToLinear();
 function M(c){ return cached('m'+c, () => new THREE.MeshStandardMaterial({color:lin(c), roughness:0.85})); }
 function S(c, roughness=0.6, metalness=0, extra={}){ return new THREE.MeshStandardMaterial({color:lin(c), roughness, metalness, ...extra}); }
 function P(c, roughness=0.3, extra={}){ return new THREE.MeshPhysicalMaterial({color:lin(c), roughness, clearcoat:1, clearcoatRoughness:0.06, ...extra}); }
@@ -161,10 +196,10 @@ const PL = 'BDFGHJKLNPRSTVXZ';
 const PLATES = Array.from({length:8}, () => plateTex(`${pick(PL)}${pick(PL)}-${100 + Math.floor(Math.random()*900)}-${pick(PL)}`));
 
 // Grond
-const groundMat = new THREE.MeshStandardMaterial({color:lin(0x6ab04c), map:TEX.grass, roughness:1});
+const groundMat = new THREE.MeshStandardMaterial({color:lin(0x7d9a52), map:TEX.grass, roughness:1});
 const ground = new THREE.Mesh(new THREE.PlaneGeometry(800, 800), groundMat);
 ground.rotation.x = -Math.PI/2; ground.position.z = -150; ground.receiveShadow = true; scene.add(ground);
-const GROUND = {nl:lin(0x6ab04c), be:lin(0x79b456), fr:lin(0xb9b25a)};
+const GROUND = {nl:lin(0x7d9a52), be:lin(0x88a05a), fr:lin(0xb8a55e)};
 let groundTarget = GROUND.nl.clone();
 
 // ===================== AUTO'S =====================
@@ -712,7 +747,7 @@ function startRace(){
   nextSpawn = 60; nextScenery = 0; nextNav = rand(8, 14); meterToastT = 0;
   milestonesDone = new Set(); finishSpawned = false; region = 'nl';
   groundTarget = GROUND.nl.clone(); groundMat.color.copy(GROUND.nl);
-  scene.background.copy(SKY_NL); scene.fog.color.copy(SKY_NL);
+  if(composer) scene.fog.color.copy(FOG_NL);
   car.userData.cargo.children.forEach(m => { if(m.userData.baseY !== undefined) m.position.y = m.userData.baseY; });
   // vooruit wat decor plaatsen
   for(let z=20; z>-240; z-=14) spawnScenery(z);
@@ -907,7 +942,10 @@ function updateRace(dt){
 
   // omgeving kleur
   groundMat.color.lerp(groundTarget, Math.min(1, dt*0.8));
-  if(region === 'fr'){ scene.background.lerp(SKY_FR, Math.min(1, dt*0.5)); scene.fog.color.copy(scene.background); }
+  if(region === 'fr' && composer) scene.fog.color.lerp(FOG_FR, Math.min(1, dt*0.5));
+  // filmische FOV-kick bij koffie/turbo
+  const fov = baseFov + (boostT > 0 ? 9 : 0);
+  if(Math.abs(camera.fov - fov) > 0.05){ camera.fov += (fov - camera.fov) * Math.min(1, dt*4); camera.updateProjectionMatrix(); }
 
   // camera
   const portrait = camera.aspect < 0.9;
@@ -954,7 +992,7 @@ function showMenu(){
   $('packHud').classList.add('hidden'); $('raceHud').classList.add('hidden');
   home.visible = true; roadGroup.visible = false; clearDecor(); clearCargo();
   car.position.set(0,0,0); car.rotation.set(0,0,0); car.visible = true;
-  groundMat.color.copy(GROUND.nl); scene.background.copy(SKY_NL);
+  groundMat.color.copy(GROUND.nl);
   showOverlay(`
     <div class="big">🎁🚗🧳</div>
     <h1>Oma ${CONFIG.oma}'s<br>Grote Inpak-Race</h1>
@@ -1102,7 +1140,7 @@ function loop(now){
   } else if(state === 'race' || state === 'arrive'){
     updateRace(dt);
   }
-  renderer.render(scene, camera);
+  if(composer){ gradePass.uniforms.time.value = now * 0.001 % 100; composer.render(); } else renderer.render(scene, camera);
   requestAnimationFrame(loop);
 }
 showMenu();
