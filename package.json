@@ -1,0 +1,9 @@
+{
+  "name": "oma-inpak-race",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Sinterklaas 3D-inpak-en-racespel voor oma Barbara",
+  "scripts": {
+    "dev": "npx --yes serve -l 3000 ."
+  }
+}

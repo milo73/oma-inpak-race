@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Oma Barbara's Grote Inpak-Race</title>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div id="game"></div>
+<div id="toast"></div>
+
+<div id="packHud" class="hud hidden">
+  <div class="topbar">
+    <div class="pill" id="packTitle">Rit 1</div>
+    <div class="pill timer" id="packTimer">⏱ 50</div>
+    <div class="pill" id="packCount">1/9</div>
+  </div>
+  <div class="packPanel">
+    <div class="itemCard">
+      <div class="emo" id="curEmo">☕</div>
+      <div class="info">
+        <div class="nm" id="curName"></div>
+        <div class="sz" id="curSize"></div>
+        <div class="next" id="nextList"></div>
+      </div>
+    </div>
+    <div class="tip" id="packTip"></div>
+    <div class="btns">
+      <button id="btnRotate">↻ Draai</button>
+      <button id="btnFront" class="gold hidden">☕ Voorin bij oma!</button>
+      <button id="btnSkip" class="ghost">Laat staan</button>
+    </div>
+  </div>
+</div>
+
+<div id="raceHud" class="hud hidden">
+  <div class="topbar col">
+    <div class="progress"><div class="bar"><div id="progFill"></div><span id="progCar">🚗</span></div><div class="dest" id="progDest">🏁</div></div>
+    <div class="row"><div class="pill" id="raceKm">nog 35 km</div><div class="pill" id="raceScore">🍪 0</div></div>
+    <div class="meter"><span id="meterLabel">Geduld</span><div class="mbar"><div id="meterFill"></div></div></div>
+  </div>
+  <button id="ctrlL" class="ctrl left">◀</button>
+  <button id="ctrlR" class="ctrl right">▶</button>
+  <button id="coffeeBtn" class="coffee hidden">☕ ×3</button>
+</div>
+
+<div id="overlay" class="overlay"><div class="card" id="card"></div></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="js/config.js"></script>
+<script src="js/game.js"></script>
+</body>
+</html>
