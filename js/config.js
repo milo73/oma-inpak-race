@@ -8,7 +8,7 @@ const CONFIG = {
   // De auto van opa en oma: een Volvo XC40 met wit dak
   auto: {kleur:'#34465c', dak:'#f2f2f0', kenteken:'OMA-40-B'},
   // Hint naar het echte cadeau (verschijnt onder het gedicht)
-  cadeauHint: 'Je echte cadeau ligt ergens verstopt… Vraag maar eens aan Gerard waar! 😉'
+  cadeauHint: 'Je echte cadeau zit ín de stroopwafel-surprise! Maak hem maar open… 😉'
 };
 
 // ===================== RITTEN =====================
