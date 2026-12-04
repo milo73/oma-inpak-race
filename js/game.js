@@ -1076,7 +1076,7 @@ function showFinal(){
       Met ${CONFIG.opa} naar Frankrijk, de kofferbak vol,<br>
       terug om op te passen: je agenda is bomvol!<br><br>
       Voor ${k[0]} het tennis, voor ${k[1]} een voetballes,<br>
-      voor ${k[2]} de hockeystick, en ${k[3]}, die doet echt alles.<br>
+      voor ${k[2]} de hockeystick, en ${k[3]}, die doet alles.<br>
       Je pakt de auto in, sneller dan een Piet,<br>
       maar de koffie met stroopwafels, die vergeet je niet!<br><br>
       Of het nu de Provence is, de Dordogne of de Loire,<br>
